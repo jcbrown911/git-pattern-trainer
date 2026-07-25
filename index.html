@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Git Pattern Trainer</title>
+<style>
+:root{
+  --bg:#f4f6f8;
+  --panel:#ffffff;
+  --text:#222;
+  --muted:#66727d;
+  --line:#d9dee5;
+  --accent:#334155;
+  --vA:#7da7d9;
+  --vB:#f1b46c;
+  --vC:#9b8bd4;
+  --correct:#e3f3e6;
+  --incorrect:#fff0d7;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:Arial,Helvetica,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+}
+.wrap{
+  max-width:980px;
+  margin:32px auto;
+  padding:0 16px 40px;
+}
+.card{
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:16px;
+  padding:24px;
+  box-shadow:0 8px 24px rgba(0,0,0,.06);
+}
+h1{margin:0 0 8px}
+.subtitle{margin:0 0 20px;color:var(--muted)}
+.legend{
+  display:flex;
+  flex-wrap:wrap;
+  gap:14px;
+  margin-bottom:18px;
+  color:var(--muted);
+}
+.legend-item{display:flex;align-items:center;gap:7px}
+.dot{
+  width:18px;height:18px;border-radius:5px;
+  border:1px solid rgba(0,0,0,.14);
+}
+.a{background:var(--vA)}
+.b{background:var(--vB)}
+.c{background:var(--vC)}
+table{
+  width:100%;
+  border-collapse:collapse;
+  margin-top:12px;
+}
+th,td{
+  padding:14px 10px;
+  border-bottom:1px solid #e4e8ec;
+  text-align:center;
+  vertical-align:middle;
+}
+th{
+  color:var(--muted);
+  font-size:.92rem;
+}
+th:first-child,td:first-child{
+  text-align:left;
+  font-weight:700;
+  width:22%;
+}
+.swatch{
+  display:inline-block;
+  width:50px;
+  height:34px;
+  border-radius:8px;
+  border:1px solid rgba(0,0,0,.14);
+}
+select{
+  width:100%;
+  min-width:230px;
+  padding:9px 10px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:#fff;
+  font-size:.95rem;
+}
+.row-correct{background:var(--correct)}
+.row-incorrect{background:var(--incorrect)}
+.actions{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  margin-top:22px;
+}
+button{
+  border:0;
+  border-radius:9px;
+  padding:10px 15px;
+  font-size:.96rem;
+  font-weight:700;
+  cursor:pointer;
+}
+.primary{background:var(--accent);color:#fff}
+.secondary{background:#e8edf3;color:var(--text)}
+.feedback{
+  display:none;
+  margin-top:18px;
+  padding:14px;
+  border-radius:10px;
+}
+.feedback.show{display:block}
+.feedback.good{background:var(--correct)}
+.feedback.review{background:var(--incorrect)}
+@media (max-width:760px){
+  .card{padding:16px}
+  th,td{padding:10px 6px}
+  th{font-size:.78rem}
+  .swatch{width:38px;height:30px}
+  select{min-width:170px;font-size:.85rem}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>Git Pattern Trainer</h1>
+    <p class="subtitle">Same color means the file contents match. Different color means the contents differ.</p>
+
+    <div class="legend">
+      <div class="legend-item"><span class="dot a"></span> Version A</div>
+      <div class="legend-item"><span class="dot b"></span> Version B</div>
+      <div class="legend-item"><span class="dot c"></span> Version C</div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>File</th>
+          <th>Working Directory</th>
+          <th>Staging Area</th>
+          <th>Repository</th>
+          <th>Your Answer</th>
+        </tr>
+      </thead>
+      <tbody id="trainerBody"></tbody>
+    </table>
+
+    <div class="actions">
+      <button class="primary" onclick="checkAnswers()">Check Answers</button>
+      <button class="secondary" onclick="revealAnswers()">Reveal Answers</button>
+      <button class="secondary" onclick="nextScenario()">Next Scenario</button>
+    </div>
+
+    <div id="feedback" class="feedback"></div>
+  </div>
+</div>
+
+<script>
+const answerChoices = [
+  "",
+  "Clean",
+  "Unstaged modification",
+  "Staged modification",
+  "Staged modification + newer unstaged modification"
+];
+
+const scenarios = [
+  {
+    "Report.docx":["B","A","A"],
+    "Budget.xlsx":["A","B","A"],
+    "README.md":["B","B","A"],
+    "App.py":["A","A","A"],
+    "Logo.png":["A","A","A"]
+  },
+  {
+    "Report.docx":["A","A","A"],
+    "Budget.xlsx":["C","B","A"],
+    "README.md":["B","B","A"],
+    "App.py":["B","A","A"],
+    "Logo.png":["A","A","A"]
+  },
+  {
+    "Report.docx":["B","B","A"],
+    "Budget.xlsx":["A","A","A"],
+    "README.md":["C","B","A"],
+    "App.py":["A","B","A"],
+    "Logo.png":["B","A","A"]
+  },
+  {
+    "Report.docx":["A","B","A"],
+    "Budget.xlsx":["B","B","A"],
+    "README.md":["A","A","A"],
+    "App.py":["C","B","A"],
+    "Logo.png":["A","A","A"]
+  }
+];
+
+let currentScenario = 0;
+
+function classify([working, staging, repo]){
+  if(working === staging && staging === repo) return "Clean";
+  if(working !== staging && staging === repo) return "Unstaged modification";
+  if(working === staging && staging !== repo) return "Staged modification";
+  return "Staged modification + newer unstaged modification";
+}
+
+function swatch(version){
+  return `<span class="swatch ${version.toLowerCase()}" title="Version ${version}"></span>`;
+}
+
+function render(){
+  const scenario = scenarios[currentScenario];
+  const body = document.getElementById("trainerBody");
+
+  body.innerHTML = Object.entries(scenario).map(([file,versions],index)=>{
+    const options = answerChoices.map(choice =>
+      `<option value="${choice}">${choice || "Choose a state..."}</option>`
+    ).join("");
+
+    return `
+      <tr id="row-${index}">
+        <td>${file}</td>
+        <td>${swatch(versions[0])}</td>
+        <td>${swatch(versions[1])}</td>
+        <td>${swatch(versions[2])}</td>
+        <td>
+          <select id="answer-${index}" aria-label="State for ${file}">
+            ${options}
+          </select>
+        </td>
+      </tr>`;
+  }).join("");
+
+  const feedback = document.getElementById("feedback");
+  feedback.className = "feedback";
+  feedback.innerHTML = "";
+}
+
+function checkAnswers(){
+  const scenario = scenarios[currentScenario];
+  let allCorrect = true;
+  let answered = 0;
+
+  Object.entries(scenario).forEach(([file,versions],index)=>{
+    const selected = document.getElementById(`answer-${index}`).value;
+    const correct = classify(versions);
+    const row = document.getElementById(`row-${index}`);
+
+    row.classList.remove("row-correct","row-incorrect");
+
+    if(selected){
+      answered++;
+      if(selected === correct){
+        row.classList.add("row-correct");
+      }else{
+        row.classList.add("row-incorrect");
+        allCorrect = false;
+      }
+    }else{
+      row.classList.add("row-incorrect");
+      allCorrect = false;
+    }
+  });
+
+  const feedback = document.getElementById("feedback");
+  feedback.className = `feedback show ${allCorrect ? "good" : "review"}`;
+
+  if(allCorrect){
+    feedback.innerHTML = "<strong>Exactly right.</strong>";
+  }else if(answered === 0){
+    feedback.innerHTML = "<strong>Choose an answer for each file.</strong>";
+  }else{
+    feedback.innerHTML = "<strong>Not quite.</strong> Look at the highlighted rows and try again.";
+  }
+}
+
+function revealAnswers(){
+  const scenario = scenarios[currentScenario];
+
+  Object.entries(scenario).forEach(([file,versions],index)=>{
+    const correct = classify(versions);
+    const select = document.getElementById(`answer-${index}`);
+    const row = document.getElementById(`row-${index}`);
+
+    select.value = correct;
+    row.classList.remove("row-incorrect");
+    row.classList.add("row-correct");
+  });
+
+  const feedback = document.getElementById("feedback");
+  feedback.className = "feedback show good";
+  feedback.innerHTML = "<strong>Answers revealed.</strong>";
+}
+
+function nextScenario(){
+  currentScenario = (currentScenario + 1) % scenarios.length;
+  render();
+}
+
+render();
+</script>
+</body>
+</html>
